@@ -988,7 +988,7 @@ function pintarFlota(){
           <div class="vc-pr min-w-0">${v.vehiculo
             ? `<small>Venta</small><span class="num">${vta?money(vta):'Por definir'}</span>`
             : `<small>Busca</small><span class="vc-busca">${esc(v.deseoCliente||'Por definir')}</span>`}</div>
-          ${!verCobros() ? '' : falta>0 && cob>0 ? `<span class="vc-falta">Falta ${money(falta)}</span>` : (vta && falta===0 ? `<span class="vc-falta ok">Pagado</span>` : '')}
+          ${!verCobros() ? '' : falta>0 && (cob>0 || v.nombreCliente) ? `<span class="vc-falta">Falta ${money(falta)}</span>` : (vta && falta===0 ? `<span class="vc-falta ok">Pagado</span>` : '')}
         </div>
       </div>
       <div class="vc-cuerpo">
@@ -1130,7 +1130,9 @@ function pintarFinanzas(){
   const venta   = act.reduce((s,a)=> s + Number(a.precio_venta||0), 0);
   const cobrado = act.reduce((s,a)=> s + pagado(a), 0);
   const porCobrar = act.reduce((s,a)=> s + saldo(a), 0);
-  const ganancia  = venta - costo;
+  // La ganancia proyectada solo cuenta carros que ya tienen precio (si no, el costo de un carro sin precio la hunde)
+  const conPrecio = act.filter(a=> Number(a.precio_venta||0) > 0);
+  const ganancia  = conPrecio.reduce((s,a)=> s + gananciaDe(a), 0);
   const pctCobrado = venta > 0 ? (cobrado/venta)*100 : 0;
   const margen = venta > 0 ? (ganancia/venta)*100 : 0;
 
@@ -1157,9 +1159,10 @@ function pintarFinanzas(){
     </div>`;
   };
   document.getElementById('finBarras').innerHTML =
-      barra("Costo sobre la venta", costo, venta, "var(--info)")
+      barra("Costo sobre la venta", conPrecio.reduce((s,a)=> s + costosDe(a).total, 0), venta, "var(--info)")
     + barra("Ganancia bruta proyectada", ganancia, venta, "var(--brand)")
-    + barra("Cobrado hasta hoy", cobrado, venta, "var(--ok)");
+    + barra("Cobrado hasta hoy", cobrado, venta, "var(--ok)")
+    + (act.length > conPrecio.length ? `<p class="t-xs" style="color:var(--t3)">${act.length-conPrecio.length} carro${act.length-conPrecio.length>1?'s':''} sin precio de venta no entra${act.length-conPrecio.length>1?'n':''} en la ganancia ni en el costo sobre la venta.</p>` : '');
 
   document.getElementById('finAnillo').innerHTML = anillo(pctCobrado, 165, 12, "cobrado");
   document.getElementById('finAnilloDet').innerHTML = `
@@ -1194,10 +1197,10 @@ function pintarFinanzas(){
       <td data-l="Vehículo" class="p-4 font-semibold" style="color:var(--t1)">${esc(v.vehiculo)||"Por asignar"}</td>
       <td data-l="Cliente" class="p-4" style="color:var(--cyan)">${esc(v.nombreCliente)||"—"}</td>
       <td data-l="Costo" class="p-4 text-right num">${money(costosDe(v).total)}</td>
-      <td data-l="Venta" class="p-4 text-right num" style="color:var(--info)">${money(v.precio_venta)}</td>
+      <td data-l="Venta" class="p-4 text-right num" style="color:var(--info)">${Number(v.precio_venta||0)?money(v.precio_venta):'—'}</td>
       <td data-l="Cobrado" class="p-4 text-right num" style="color:var(--ok)">${money(pagado(v))}</td>
       <td data-l="Saldo" class="p-4 text-right num" style="color:var(--warn)">${money(saldo(v))}</td>
-      <td data-l="Ganancia" class="p-4 text-right num font-semibold" style="color:${g>=0?'var(--brand)':'var(--danger)'}">${money(g)}</td>
+      <td data-l="Ganancia" class="p-4 text-right num font-semibold" style="color:${!Number(v.precio_venta||0)?'var(--t3)':g>=0?'var(--brand)':'var(--danger)'}">${Number(v.precio_venta||0)?money(g):'Sin precio'}</td>
       <td data-l="Avance" class="p-4 text-center num font-semibold" style="color:var(--cyan)">${progreso(v)}%</td>
     </tr>`;
   }).join("");
