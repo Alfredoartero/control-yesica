@@ -53,6 +53,11 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
+    // Carros en negociación que se guardan desde la calculadora (costo y precio que ofrecen): solo finanzas.
+    match /negociacion/{n} {
+      allow read, write: if verFin();
+    }
+
     // Gastos generales de la empresa (planilla, local, publicidad…): solo finanzas.
     match /gastosEmpresa/{g} {
       allow read, write: if verFin();
